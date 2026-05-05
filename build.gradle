@@ -1,20 +1,77 @@
 plugins {
     id 'java'
+    id "io.qameta.allure" version "2.11.2"
 }
 
-group = 'ru.protei'
-version = '1.0-SNAPSHOT'
+wrapper {
+    gradleVersion = '8.7'
+}
 
 repositories {
     mavenCentral()
 }
 
+group = 'ru.protei.test'
+version = '1.0-SNAPSHOT'
+
+def allureVersion = '2.34.0' // Synced with BOM
+def aspectJVersion = '1.9.22'
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+    options.compilerArgs.add('-parameters')
+}
+
+
+allure {
+    version = allureVersion
+    adapter {
+        aspectjVersion = aspectJVersion
+        frameworks {
+            junit5 {
+                adapterVersion = allureVersion
+            }
+        }
+    }
+}
+
+configurations {
+    agent {
+        canBeResolved = true
+        canBeConsumed = true
+    }
+}
+
 dependencies {
-    testImplementation platform('org.junit:junit-bom:5.10.0')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+    agent "org.aspectj:aspectjweaver:$aspectJVersion"
+    testImplementation "org.aeonbits.owner:owner:1.0.12"
+
+    testImplementation platform("io.qameta.allure:allure-bom:$allureVersion")
+    testImplementation "io.qameta.allure:allure-junit5"
+    testImplementation "io.qameta.allure:allure-java-commons"
+
+    testImplementation "org.junit.jupiter:junit-jupiter:5.9.3"
+
+    testImplementation "org.seleniumhq.selenium:selenium-java:4.40.0"
 }
 
 test {
-    useJUnitPlatform()
+    useJUnitPlatform{if (project.hasProperty('tags')){includeTags project.property('tags')}}
+    systemProperties(System.getProperties())
+
+    jvmArgs = [ "-javaagent:${configurations.agent.singleFile}" ]
+
+
+    testLogging {
+        events "passed", "skipped", "failed"
+        showStandardStreams = true
+    }
+
+    outputs.upToDateWhen { false }
 }
